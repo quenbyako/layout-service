@@ -1,0 +1,51 @@
+*.env
+
+# Go build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+go.work.sum
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test coverage
+coverage.out
+*.coverprofile
+
+# Temporary files
+*.tmp
+*.log
+
+dist/
+
+# act files
+.secrets
+*.secret
+.artifacts/
+
+# ignore all other cmd binaries, but official
+cmd/
+!cmd/yourapp
+
+# using vendor only for AI assistance, it must not be come saved to repository.
+vendor/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/

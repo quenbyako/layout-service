@@ -3,10 +3,9 @@ package main
 import (
 	"os"
 
+	"example.com/service-template/cmd/yourapp/root"
 	"github.com/quenbyako/core"
 	"github.com/quenbyako/core/contrib/runtime"
-
-	"service-template/cmd/yourapp/root"
 )
 
 //nolint:gochecknoglobals // ldflags doesn't work with constants

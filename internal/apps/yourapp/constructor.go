@@ -1,3 +1,5 @@
+// Package yourapp implements the primary application constructor and runtime
+// lifecycle.
 package yourapp
 
 import (
@@ -20,16 +22,17 @@ func WithObservability(metrics core.Metrics) NewOption {
 	return func(p *newParams) { p.observability = metrics }
 }
 
-func New(ctx context.Context, opts ...NewOption) *App {
-	p := newParams{
+func New(ctx context.Context, opts ...NewOption) (*App, error) {
+	params := newParams{
 		observability: core.NoopMetrics(),
 	}
 	for _, opt := range opts {
-		opt(&p)
-	}
-	if err := p.validate(); err != nil {
-		panic(err)
+		opt(&params)
 	}
 
-	return &App{}
+	if err := params.validate(); err != nil {
+		return nil, err
+	}
+
+	return &App{}, nil
 }

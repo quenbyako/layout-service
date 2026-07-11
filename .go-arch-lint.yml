@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fe3dback/go-arch-lint/HEAD/internal/services/schema/v3.json
+version: 3
+
+commonVendors:
+  - uuid
+  - otel
+  - debug_tools
+
+deps:
+  apps.yourapp:
+    canUse:
+      - network.grpc
+      - apis.core
+      - apis.wire
+
+  cmds.yourapp:
+    mayDependOn:
+      - apps.yourapp
+    canUse:
+      - apis.core
+
+allow:
+  deepScan: true
+
+excludeFiles:
+  - ".*_test.go"
+  - "main.go"
+
+  # contrib should have each goarchlint rule
+  - "contrib/.*"
+
+components:
+  cmds.yourapp: { in: "cmd/yourapp/**" }
+  apps.yourapp: { in: "internal/apps/yourapp/**" }
+
+vendors:
+  uuid: { in: github.com/google/uuid }
+  otel:
+    in:
+      - go.opentelemetry.io/otel/trace
+      - go.opentelemetry.io/otel/trace/noop
+      - go.opentelemetry.io/otel/log
+      - go.opentelemetry.io/otel/log/noop
+      - go.opentelemetry.io/otel/sdk/resource
+      - go.opentelemetry.io/otel/semconv/*
+      - go.opentelemetry.io/otel/sdk/trace
+      - go.opentelemetry.io/contrib/bridges/otelslog
+  network.grpc:
+    in:
+      - buf.build/go/protovalidate
+      - google.golang.org/grpc
+      - google.golang.org/grpc/reflection
+      - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
+
+  debug_tools:
+    in:
+      - github.com/k0kubun/pp/v3
+
+  apis.core:
+    in:
+      - github.com/quenbyako/core
+      - github.com/quenbyako/core/**
+
+  apis.wire:
+    in:
+      - github.com/goforj/wire/**

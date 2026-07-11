@@ -1,0 +1,40 @@
+version: '3'
+
+vars:
+  BINARY_NAME: yourapp
+  DIST_DIR: dist
+
+tasks:
+  lint:
+    desc: "Run all linters"
+    cmds:
+      - golangci-lint run -v --timeout 10m --fix ./...
+      - go-arch-lint check
+
+  test:
+    desc: "Run all tests with race detector"
+    cmds:
+      - go test -v -race -shuffle=on ./...
+
+  generate:
+    desc: "Run go generate"
+    cmds:
+      - go generate ./...
+
+  build:
+    desc: "Build binaries for local development"
+    cmds:
+      - task: generate
+      - go build -o {{.DIST_DIR}}/{{.BINARY_NAME}} ./cmd/{{.BINARY_NAME}}
+
+  validate:
+    desc: "Run all validations (lint, test)"
+    cmds:
+      - task: lint
+      - task: test
+
+  docker:
+    desc: "Build Docker image locally"
+    cmds:
+      - task: build
+      - docker build -t {{.BINARY_NAME}}:latest .

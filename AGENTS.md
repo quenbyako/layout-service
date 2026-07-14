@@ -1,107 +1,154 @@
-# Global Project Rules
+# Repository Guide
 
-## OpenSpec Instructions
+This repository is a Golang service built on the `github.com/quenbyako/core`
+runtime. It ships application, wired with compile-time dependency injection.
+This file is the authoritative reference for how the repository is organised and
+the rules that apply across it. Each subdirectory carries its own `AGENTS.md`
+with rules scoped to that directory.
 
-As an AI assistant, follow these rules working in this project.
+The template imposes a **composition style** (how binaries, applications and
+dependencies are assembled), not a **domain architecture**. Any internal
+architecture — layered, hexagonal, flat, event-driven — is compatible, provided
+the invariants below hold.
 
-Always open `@/openspec/AGENTS.md` when the request:
+## Documentation Language
 
-- Mentions planning or proposals (words like proposal, spec, change, plan)
-- Introduces new capabilities, breaking changes, architecture shifts, or big performance/security work
-- Sounds ambiguous and you need the authoritative spec before coding
+Every piece of natural-language text written into the repository — comments,
+documentation, commit messages, identifiers derived from words — uses **English
+language**. Chat and artifacts outside the repository may use any language.
+There is an additional linter that checks spelling and non-ASCII unicode
+symbols. Do not try to bypass it.
 
-Use `@/openspec/AGENTS.md` to learn:
+## Repository layout
 
-- How to create and apply change proposals
-- Spec format and conventions
-- Project structure and guidelines
+Directories named `{placeholder}` are templated: multiple concrete variants may
+coexist, and the rules of the templated directory apply to each. For example,
+both `cmd/calendar/` and `cmd/tasks/` may exist under the `cmd/{name}/` rules.
 
-## Natural Language Constraints
+- `cmd/{name}/` — application binaries.
+  - `main.go` — entry point; builds the `core` context and dispatches the root
+    command. Kept minimal.
+  - `{name}/{command}/env.go` — the configuration struct and its environment
+    bindings.
+  - `{name}/{command}/cmd.go` — the command action: translate config into options,
+    build the application, run it.
+- `contrib/{module}/` — self-contained modules that could become separate
+  repositories but have not been extracted yet. Each has its own `go.mod`.
+- `internal/` — repository-private code.
+  - `apps/{name}/` — one application per directory. An application is a
+    composition root: it wires collaborators together and exposes a `Build`
+    constructor plus a runtime type. See `internal/apps/{name}/` for the
+    reference.
+- `docs/` — long-form documentation (`ARCHITECTURE.md`, and any addition).
+- `.agents/rules/` — focused, machine-and-human rules keyed by editor triggers.
+  These files are instructions for code reviewers, humans or agents doesn't
+  matter, and it contains do's and don'ts, standards, patterns, architecture
+  requirements and more. Rules are not deterministic, unlike pre-defined
+  linters, they contain guidanes and best practices, that can't be expressed
+  with linter logic.
 
-Wherever you need to produce any natural text, e.g. comments, documentation, commit messages, **NEVER EVER** use any language except British English language. Exception: chat answers and internal artifacts (outside of repository) are allowed, but writing anything to the code, configs, comments, etc. **MUST** be in British English language.
+## Architectural invariants
 
-## Architectural Invariants
+- **Every directory contains an `AGENTS.md`** describing its purpose and rules.
+  As an agent, if you modifying any file in some directory, you STRICTLY MUST
+  read `AGENTS.md` files in that directory and all parent directories. DO NOT
+  READ ROOT `AGENTS.md`! It's already in your context at top message.
+- **No `pkg` or `utils` directories or package names.** They accrete unrelated
+  code; name packages after what they contain.
+- **Dependencies are passed explicitly** through constructors or function
+  arguments — never smuggled through `context.Context` values.
+- **The project holds no schemas.** JSON Schema, OpenAPI, Protobuf and CUE files
+  do not belong anywhere in the project. The sole exception is a
+  `contrib/{module}/`, which is a would-be separate repository and carries its
+  own tooling and rules (see `@contrib/AGENTS.md`). Test fixtures under
+  `testdata/` are the only other carve-out.
+- **Architecture is enforced by `.go-arch-lint.yml`.** Component boundaries and
+  the vendors each component may import are declared there and checked by
+  `go-arch-lint check`.
 
-- Every directory **SHOULD** contain an `AGENTS.md` file describing its purpose and specific rules.
+## Common files in each package
 
-## Project Structure
+All packages have unified rules of file naming and organization.
 
-Each directory MAY be templated like `{resource_name}`. In that case, multiple variants are allowed, e.g. for `cmd/{cmd_name}` both directories `cmd/calendar` and `cmd/tasks` may exist together, and inner rules apply to both directories.
+The file split used by the example, smallest to largest application:
 
-- `./cmd/{cmd_name}/` — all application binaries
-  - `main.go` — application entry point
-  - `{subcmd}/env.go` — defined environment variables for specific command
-  - `{subcmd}/cmd.go` — sub-command implementation: action func
-- `./contrib/{module_name}/` — self-sufficient modules that are worth of being extracted into separate repo, but not yet.
-- `./internal/` — core repository logic.
-  - `apps/{app_name}/` — application directory. Mostly each application is a DI constructor, to provide domain implementation.
-    - `wire.go` — wire DI constructor. Uses DSL based on go. Must have `wireinject` build tag to verify that wire will never be compiled into binary.
-    - `app.go` — `App` struct itself, and methods that can be called during runtime.
-    - `app_adapters.go` — constructors for adapters
-    - `app_usecases.go` — constructors for usecases
-    - `app_controllers.go` — constructors for controllers
-    - `app_constructor.go` — file that contains `New` constructor for `App`
-    - `app_logs.go` — constructor for observability layer
+- `doc.go` — package documentation. Constants allowed, but no inits, no
+  functions, only documentation
+- `{package_name}.go` — entry file for package, when someone wants to see the
+  code. Therefore, it MUST be organised as a highest quality and readable file,
+  with all the important stuff on top.
+- `observability.go` — hand written (or generated, then `observability_gen.go`)
+  file that contains ONLY callbacks and utils for logging, gathering metrics and
+  tracing for this package.
+- `errors.go` — description of error variables, constructors for errors, error
+  types, error handlers etc. Other files except `errors.go` **MUST NOT** contain
+  error definitions.
+- `wire.go` — the injector; built only under the `wireinject` tag. It MUST
+  contain only one public provider: `Build(ctx, opts...)`. Nothing more
+- `wire_gen.go` — the generated injector; never edited by hand.
 
-### Directory organising anti-patterns
+For application package `internal/apps/{name}`, it conventionally adds
+`adapters.go`, `app_ports.go`, `app_usecases.go` and `app_controllers.go`, one
+provider group per file. This split is a convention, not an obligation.
 
-- **[STRICT] No `pkg` or `utils` directories:** Using `pkg` or `utils` as package names is strictly forbidden. These names are considered junkyard and lead to unorganised code.
+Key points:
 
-## Testing Strategy for Paid APIs
+- `wire.go` carries `//go:build wireinject`, so it never reaches a real build.
+  `wire_gen.go` carries `//go:build !wireinject` and the `//go:generate`
+  directive that reproduces it. Regenerate with `task generate`.
+- `Build(ctx, opts...)` is the only public entry point: it applies options,
+  validates parameters, then calls the generated injector.
+- Providers depend on the private `appParams` object, not on a long argument
+  list. Options mutate `appParams`; providers read it.
+- Marker types (`serversWireBind` and similar) order side-effecting providers in
+  the graph without inventing artificial data dependencies.
 
-This project uses **API request replay** pattern for integration tests to ensure they are:
+## Observability
 
-- **Deterministic**: Always return the same response for the same input.
-- **Offline-capable**: Do not require an internet connection or real API keys in CI/CD.
-- **Cost-effective**: Avoid hitting paid API endpoints during routine development.
+The runtime exposes an optional `core.Metrics` provider (logging, tracing,
+metrics). It is injected explicitly via `WithObservability` and reaches
+providers through `appParams` — there is no global logger, tracer or meter.
+`*slog.Logger` is disallowed (see `.golangci.yaml`); pass a `slog.Handler` or
+typed log callbacks instead.
 
-### BDD Testing Best Practices
+The project uses OpenTelemetry SDK with some custom wrappers. That means, that:
 
-1. **Strict Step Typing**: ALWAYS use `ctx.Given`, `ctx.When`, and `ctx.Then` for `godog` step registration. **NEVER** use `ctx.Step`.
+1. For traces — Use common OTel traces SDK.
+2. For metrics — Use also OTel metrics SDK, but you MUST expose metrics to
+   prometheus endpoint
+3. For logs — Use ONLY OTel logs SDK. You MUST NOT use any loggers, like
+   `zerolog`, `logrus`, etc., in order to simplify observability system. Using
+   `log/slog` **is allowed**, but it's higly recommended only for providing
+   logger into external modules.
 
-### Checklist for Gherkin Features (Test-related)
+## Configuration
 
-- [ ] `go test` returns 0 failures, all tests pass
-- [ ] BDD Semantics: Verified all `godog` steps use ONLY `ctx.Given`, `ctx.When`, or `ctx.Then`. NO `ctx.Step` usage allowed.
+Each command owns a **per-command** configuration struct implementing
+`core.ActionConfig` (`cmd/{name}/root/env.go`). Fields bind to environment
+variables through struct tags and carry defaults. The struct exposes log level,
+certificate paths, secret DSNs and the trace endpoint to the runtime.
 
-### Running Tests
+## Testing
 
-By default, tests run in **ReplayOnly** mode using recorded cassettes in the `testdata/` directory.
+Standard `go test` runs unit tests. Two optional patterns are available for
+applications that need them; neither is required by the template:
 
-```bash
-go test ./...
-```
+- **API replay (VCR/cassette).** Integration tests against paid or networked
+  APIs can record interactions to `testdata/` and replay them, making tests
+  deterministic and offline. Recording is gated behind a `vcr_record` build tag,
+  the only place `os.Getenv` is permitted in tests.
+- **BDD with `godog`.** When Gherkin features are used, steps are registered
+  through `ctx.Given`, `ctx.When` and `ctx.Then`.
 
-### Recording/Updating Cassettes
+## Formatting, Linting, Testing, Building, and everything else
 
-To record new interactions or update expired ones, you **MUST** use the `vcr_record` build tag and provide a real API key:
-
-```bash
-go test -v -tags=vcr_record ./...
-```
-
-**Note**: The `vcr_record` tag is the ONLY place where `os.Getenv` is permitted in the test suite.
-
-Each package's tests will require specific environment variables (e.g. `TEMPLATE_TEST_API_KEY`).
-
-## Automated Code Formatting and Linting
-
-AI agents **MUST** automatically run the formatting and optimization tools before submitting changes or running tests to fix line lengths and struct alignment issues:
-
-1. **Auto-fix line lengths and general formatting (`golines`, `gofmt`, `gci`, `gofumpt`):**
-   Run the following command to automatically format all files:
-
-   ```bash
-   golangci-lint run --fix
-   ```
-
-   *Note: This automatically invokes the configured `golines` formatter, adjusting long lines to 100 characters.*
-
-2. **Auto-fix struct field alignment (`fieldalignment`):**
-   Optimize and align all structs in the codebase by running:
-
-   ```bash
-   go run golang.org/x/tools/go/analysis/passes/fieldalignment/cmd/fieldalignment@latest -fix ./...
-   ```
-
-   *Note: Always run this command when writing, editing, or refactoring Go structs to minimise memory footprint and struct padding.*
+- Separate commands are allowed
+- **NEVER EVER** RUN COMPLEX PIPELINES WITHOUT TASKFILE! Taskfile is a central
+  place where all complex scripts, workflows, and other actions are defined.
+- If you don't have some tool or script for your needs:
+  1. Analyze what do you need
+  2. Edit Taskfile and add new action
+  3. YOU MUST ASK PROACTIVELY USER TO APPROVE YOUR CHANGES! Do not run task,
+     just after you edit Taskfiles!
+  4. You **MUST** follow this rule: Lack of task in Taskfile is *not* a bad
+     thing. Worse thing is when you run multiple commands and not document it.

@@ -13,7 +13,8 @@ Key Principles:
 - Use goroutines for concurrency
 
 Code Organisation:
-- Use standard project layout (cmd/, pkg/, internal/)
+- Follow the repository layout in AGENTS.md (cmd/, contrib/, internal/)
+- Never introduce `pkg` or `utils` directories or package names (see AGENTS.md)
 - Group related code in packages
 - Keep packages small and focused
 - Use meaningful package names

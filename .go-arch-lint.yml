@@ -12,6 +12,7 @@ deps:
       - network.grpc
       - apis.core
       - apis.wire
+      - sync
 
   cmds.yourapp:
     mayDependOn:
@@ -52,6 +53,10 @@ vendors:
       - google.golang.org/grpc/reflection
       - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
 
+  sync:
+    in:
+      - golang.org/x/sync/errgroup
+
   debug_tools:
     in:
       - github.com/k0kubun/pp/v3
@@ -63,4 +68,5 @@ vendors:
 
   apis.wire:
     in:
+      - github.com/goforj/wire
       - github.com/goforj/wire/**

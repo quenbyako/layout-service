@@ -3,18 +3,20 @@ version: '3'
 vars:
   BINARY_NAME: yourapp
   DIST_DIR: dist
+  MODULE:
+    sh: go list -m
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo none
+  DATE:
+    sh: date -u +%Y-%m-%dT%H:%M:%SZ
 
 tasks:
-  lint:
-    desc: "Run all linters"
+  default:
     cmds:
-      - golangci-lint run -v --timeout 10m --fix ./...
-      - go-arch-lint check
-
-  test:
-    desc: "Run all tests with race detector"
-    cmds:
-      - go test -v -race -shuffle=on ./...
+      - task --list
+    silent: true
 
   generate:
     desc: "Run go generate"
@@ -22,19 +24,88 @@ tasks:
       - go generate ./...
 
   build:
-    desc: "Build binaries for local development"
+    desc: "Build the binary into {{.DIST_DIR}}/ with version stamping"
     cmds:
       - task: generate
-      - go build -o {{.DIST_DIR}}/{{.BINARY_NAME}} ./cmd/{{.BINARY_NAME}}
+      - >-
+        go build -trimpath
+        -ldflags="-s -w
+        -X {{.MODULE}}/cmd/{{.BINARY_NAME}}.version={{.VERSION}}
+        -X {{.MODULE}}/cmd/{{.BINARY_NAME}}.commit={{.COMMIT}}
+        -X {{.MODULE}}/cmd/{{.BINARY_NAME}}.date={{.DATE}}"
+        -o {{.DIST_DIR}}/{{.BINARY_NAME}} ./cmd/{{.BINARY_NAME}}
+
+  test:
+    desc: "Run all tests with the race detector"
+    cmds:
+      - go test -race -shuffle=on ./...
+
+  lint:
+    desc: "Run every linter (Go, architecture, YAML, Markdown)"
+    cmds:
+      - task: lint:go
+      - task: lint:arch
+      - task: lint:yaml
+      - task: lint:md
+
+  lint:go:
+    desc: "Lint and auto-format Go code"
+    cmds:
+      - golangci-lint run --timeout 10m --fix ./...
+
+  lint:arch:
+    desc: "Check architecture boundaries"
+    cmds:
+      - go-arch-lint check
+
+  lint:yaml:
+    desc: "Lint YAML files (yamllint); skipped when yamllint is absent"
+    status:
+      - "! command -v yamllint >/dev/null 2>&1"
+    cmds:
+      - yamllint -c .yamllint.yaml .
+
+  lint:md:
+    desc: "Lint Markdown files (markdownlint); skipped when markdownlint is absent"
+    status:
+      - "! command -v markdownlint >/dev/null 2>&1"
+    cmds:
+      - markdownlint "**/*.md"
 
   validate:
-    desc: "Run all validations (lint, test)"
+    desc: "Run all linters, then all tests"
     cmds:
       - task: lint
       - task: test
 
   docker:
-    desc: "Build Docker image locally"
+    desc: "Build the container image with version stamping"
     cmds:
-      - task: build
-      - docker build -t {{.BINARY_NAME}}:latest .
+      - >-
+        docker build
+        --build-arg APP={{.BINARY_NAME}}
+        --build-arg VERSION={{.VERSION}}
+        --build-arg COMMIT={{.COMMIT}}
+        --build-arg DATE={{.DATE}}
+        -t {{.BINARY_NAME}}:latest .
+
+  doctor:
+    desc: "Report which required and optional tools are installed"
+    silent: true
+    cmds:
+      - |
+        report() {
+          if command -v "$1" >/dev/null 2>&1; then
+            echo "  [ok]      $1"
+          else
+            echo "  [missing] $1 — $2"
+          fi
+        }
+        echo "Required:"
+        report go "install Go from https://go.dev/dl"
+        report golangci-lint "https://golangci-lint.run"
+        report go-arch-lint "go install github.com/fe3dback/go-arch-lint@latest"
+        echo "Optional (format linters, per file type you edit):"
+        report yamllint "https://yamllint.readthedocs.io"
+        report markdownlint "npm install -g markdownlint-cli"
+        report editorconfig-checker "https://editorconfig-checker.github.io"

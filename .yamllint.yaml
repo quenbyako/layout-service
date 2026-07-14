@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://json.schemastore.org/yamllint.json
+
+extends: default
+
+rules:
+  # Long values (URLs, linter flags) are common in tool configs.
+  line-length: disable
+  # Tool configs legitimately omit the '---' document-start marker.
+  document-start: disable
+  # Allow on/off/yes/no values where tools expect them.
+  truthy:
+    check-keys: false
+  # A single space before an inline comment is enough.
+  comments:
+    min-spaces-from-content: 1
+  # Indentation styles differ across the tool configs in this repo.
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever
+  # go-arch-lint uses flow mappings like `{ in: "..." }` with inner spaces.
+  braces:
+    max-spaces-inside: 1
+
+ignore: |
+  vendor/
+  dist/
